@@ -23,11 +23,13 @@ else:
     user32.GetKeyboardLayout.restype = ctypes.c_void_p
     user32.MapVirtualKeyExW.argtypes = [wintypes.UINT, wintypes.UINT, ctypes.c_void_p]
     user32.MapVirtualKeyExW.restype = wintypes.UINT
+    # Use c_void_p so we do not clash with pynput's ToUnicodeEx prototypes
+    # (POINTER(c_ubyte) breaks pynput's byref(c_ubyte*255) calls).
     user32.ToUnicodeEx.argtypes = [
         wintypes.UINT,
         wintypes.UINT,
-        ctypes.POINTER(ctypes.c_ubyte),
-        wintypes.LPWSTR,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
         ctypes.c_int,
         wintypes.UINT,
         ctypes.c_void_p,
@@ -75,8 +77,8 @@ else:
             produced = user32.ToUnicodeEx(
                 vk,
                 scan,
-                state,
-                buf,
+                ctypes.byref(state),
+                ctypes.byref(buf),
                 8,
                 TO_UNICODE_NO_STATE_CHANGE,
                 hkl,

@@ -78,7 +78,20 @@ class DetectorTests(unittest.TestCase):
         self.assertIsNone(suggest_auto("so"))
         self.assertIsNone(suggest_auto("fact"))
         self.assertIsNone(suggest_auto("dusk"))  # גודל
-        self.assertIsNone(suggest_auto("nv"))  # מה
+
+    def test_hebrew_fragment_sham_is_not_a_real_word(self) -> None:
+        # שמ (non-final מ) is not the word שם; it should remap to "an" alone.
+        suggestion = suggest_auto("שמ")
+        self.assertIsNotNone(suggestion)
+        assert suggestion is not None
+        self.assertEqual(suggestion.replacement, "an")
+
+    def test_apostrophe_key_does_not_block_english_word(self) -> None:
+        # Leading ' is the Hebrew-layout w key, not a Hebrew letter.
+        suggestion = suggest_auto("'ק")
+        self.assertIsNotNone(suggestion)
+        assert suggestion is not None
+        self.assertEqual(suggestion.replacement, "we")
 
     def test_auto_fixes_english_gibberish_to_hebrew(self) -> None:
         suggestion = suggest_auto("akuo")

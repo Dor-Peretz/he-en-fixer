@@ -25,6 +25,10 @@ _WORD_RE = re.compile(
 
 # zipf >= this is a reasonably common word in wordfreq.
 REAL_WORD_ZIPF = 3.2
+# Short tokens need a higher bar: wordfreq ranks fragments like שמ (~3.7)
+# above the general cutoff even though שם (final ם) is the real word.
+SHORT_WORD_ZIPF = 5.0
+SHORT_WORD_MAX_LEN = 2
 # The other layout must be clearly better, not a near-tie.
 MIN_SCORE_GAP = 0.4
 
@@ -59,14 +63,32 @@ def _letters_only(text: str, layout: KeyboardLayout) -> str:
     )
 
 
-def _looks_like_word(score: float) -> bool:
-    return score >= REAL_WORD_ZIPF
+def _alpha_only(text: str) -> str:
+    return "".join(ch for ch in text if ch.isalpha())
 
 
-def _should_auto_remap(original_score: float, replacement_score: float) -> bool:
-    if not _looks_like_word(replacement_score):
+def _looks_like_word(score: float, text: str = "") -> bool:
+    """Single letters never count as real words (wordfreq ranks ק alone very high).
+
+    Two-letter tokens need a higher zipf so fragments (שמ) do not block remaps
+    the way true short words (אם, שם, to, an) do.
+    """
+    alpha_len = len(_alpha_only(text)) if text else 0
+    if text and alpha_len < 2:
         return False
-    if _looks_like_word(original_score):
+    threshold = SHORT_WORD_ZIPF if alpha_len <= SHORT_WORD_MAX_LEN else REAL_WORD_ZIPF
+    return score >= threshold
+
+
+def _should_auto_remap(
+    original_score: float,
+    replacement_score: float,
+    original_text: str = "",
+    replacement_text: str = "",
+) -> bool:
+    if not _looks_like_word(replacement_score, replacement_text):
+        return False
+    if _looks_like_word(original_score, original_text):
         return False
     return replacement_score > original_score + MIN_SCORE_GAP
 
@@ -109,9 +131,10 @@ def _readings(
     if other_to_en_enabled and other_count > 0 and other_count >= en_count:
         mapped = layout.other_to_en_text(text)
         if mapped != text:
+            mapped_letters = _letters_only(mapped, layout)
             orig = _zipf(letters, other_lang)
-            new = _zipf(_letters_only(mapped, layout), "en")
-            if _looks_like_word(new):
+            new = _zipf(mapped_letters, "en")
+            if _looks_like_word(new, mapped_letters):
                 found.append(
                     Suggestion(text, mapped, layout.direction_to_en(), orig, new)
                 )
@@ -119,9 +142,10 @@ def _readings(
     if en_to_other_enabled and en_count > 0 and en_count >= other_count:
         mapped = layout.en_to_other_text(text)
         if mapped != text:
+            mapped_letters = _letters_only(mapped, layout)
             orig = _zipf(letters, "en")
-            new = _zipf(_letters_only(mapped, layout), other_lang)
-            if _looks_like_word(new):
+            new = _zipf(mapped_letters, other_lang)
+            if _looks_like_word(new, mapped_letters):
                 found.append(
                     Suggestion(text, mapped, layout.direction_to_other(), orig, new)
                 )
@@ -131,7 +155,12 @@ def _readings(
 
 def _confident(readings: list[Suggestion]) -> Suggestion | None:
     for reading in readings:
-        if _should_auto_remap(reading.original_score, reading.replacement_score):
+        if _should_auto_remap(
+            reading.original_score,
+            reading.replacement_score,
+            reading.original,
+            reading.replacement,
+        ):
             return reading
     return None
 
@@ -184,7 +213,8 @@ def _certain_language(
     if script is None:
         return None
     lang = layout.wordfreq_lang if script == layout.code else "en"
-    if not _looks_like_word(_zipf(_letters_only(text, layout), lang)):
+    letters = _letters_only(text, layout)
+    if not _looks_like_word(_zipf(letters, lang), letters):
         return None
     return script
 
