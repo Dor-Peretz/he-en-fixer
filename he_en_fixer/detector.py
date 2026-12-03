@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 
 from .layouts import GERESH, GERSHAYIM, LATIN_LETTERS, KeyboardLayout, get_layout
 from .mapping import DEFAULT_LANGUAGE
@@ -16,12 +17,83 @@ except ImportError:  # pragma: no cover
         return 0.0
 
 
-_WORD_RE = re.compile(
-    r"[A-Za-z\u0590-\u05FF\u0600-\u06FF\u0400-\u04FF';"
-    + GERESH
-    + GERSHAYIM
-    + r"]+"
+_WORD_CHARS = (
+    r"A-Za-z\u0590-\u05FF\u0600-\u06FF\u0400-\u04FF';" + GERESH + GERSHAYIM
 )
+_WORD_RE = re.compile(r"[" + _WORD_CHARS + r"]+")
+
+
+def _letter_punctuation(layout: KeyboardLayout) -> str:
+    """English punctuation keys that type a letter on this layout ("," is ת in Hebrew)."""
+    return _letter_punctuation_for(layout.code)
+
+
+@lru_cache(maxsize=None)
+def _letter_punctuation_for(code: str) -> str:
+    # ' and ; are already word characters, so only the remaining keys are added.
+    return "".join(
+        key
+        for key, value in get_layout(code).en_to_other.items()
+        if not key.isalnum() and value.isalpha() and not _WORD_RE.fullmatch(key)
+    )
+
+
+def _word_re(layout: KeyboardLayout) -> re.Pattern[str]:
+    """Words may contain punctuation keys that are letters on the other layout."""
+    return _word_re_for(layout.code)
+
+
+@lru_cache(maxsize=None)
+def _word_re_for(code: str) -> re.Pattern[str]:
+    punct = _letter_punctuation_for(code)
+    return re.compile(r"[" + _WORD_CHARS + re.escape(punct) + r"]+")
+
+
+def _word_spans(text: str, layout: KeyboardLayout) -> list[tuple[int, int]]:
+    """Word positions in text.
+
+    Only text typed on the English layout can hide letters behind punctuation
+    keys. In text already in the other script a comma is a real comma, so those
+    tokens are split the plain way.
+    """
+    spans: list[tuple[int, int]] = []
+    punct = _letter_punctuation(layout)
+    for match in _word_re(layout).finditer(text):
+        token = match.group(0)
+        if not any(ch in punct for ch in token) or all(
+            ch in LATIN_LETTERS or ch in punct or ch in "';" for ch in token
+        ):
+            spans.append(match.span())
+            continue
+        spans.extend(
+            (match.start() + sub.start(), match.start() + sub.end())
+            for sub in _WORD_RE.finditer(token)
+        )
+    return spans
+
+
+def _splits(token: str, layout: KeyboardLayout) -> list[tuple[str, str, str]]:
+    """Ways to read a token as (prefix, word, suffix).
+
+    A comma or period at the edge of a word may be a letter typed on the wrong
+    layout (krtu, = לראות) or real punctuation (akuo, = שלום,). The whole
+    token comes first, so a letter reading wins when it makes a real word.
+    """
+    punct = _letter_punctuation(layout)
+    core = token.strip(punct)
+    if not core:
+        return [("", token, "")]
+    start = token.index(core)
+    prefix, suffix = token[:start], token[start + len(core) :]
+    options = [("", token, "")]
+    if suffix:
+        options.append(("", token[: start + len(core)], suffix))
+    if prefix:
+        options.append((prefix, token[start:], ""))
+    if prefix and suffix:
+        options.append((prefix, core, suffix))
+    return options
+
 
 # zipf >= this is a reasonably common word in wordfreq.
 REAL_WORD_ZIPF = 3.2
@@ -143,7 +215,9 @@ def _readings(
         mapped = layout.en_to_other_text(text)
         if mapped != text:
             mapped_letters = _letters_only(mapped, layout)
-            orig = _zipf(letters, "en")
+            # "t,v" is not the English word "tv": the comma was typed as a letter.
+            punct = _letter_punctuation(layout)
+            orig = 0.0 if any(ch in punct for ch in text) else _zipf(letters, "en")
             new = _zipf(mapped_letters, other_lang)
             if _looks_like_word(new, mapped_letters):
                 found.append(
@@ -239,20 +313,40 @@ def _fix_words(
     other_to_en_enabled: bool = True,
     en_to_other_enabled: bool = True,
 ) -> tuple[str, str | None]:
-    matches = list(_WORD_RE.finditer(text))
-    readings = [
-        _readings(
-            match.group(0),
-            layout,
-            other_to_en_enabled=other_to_en_enabled,
-            en_to_other_enabled=en_to_other_enabled,
-        )
-        for match in matches
-    ]
-    fixes = [_confident(options) for options in readings]
+    spans = _word_spans(text, layout)
+    tokens: list[tuple[str, str, str]] = []
+    readings: list[list[Suggestion]] = []
+    fixes: list[Suggestion | None] = []
+    for start, end in spans:
+        splits = _splits(text[start:end], layout)
+        chosen = None
+        for split in splits:
+            options = _readings(
+                split[1],
+                layout,
+                other_to_en_enabled=other_to_en_enabled,
+                en_to_other_enabled=en_to_other_enabled,
+            )
+            fix = _confident(options)
+            if fix is not None:
+                chosen = (split, options, fix)
+                break
+        if chosen is None:
+            # No reading is a confident fix: treat edge punctuation as punctuation.
+            split = splits[-1]
+            options = _readings(
+                split[1],
+                layout,
+                other_to_en_enabled=other_to_en_enabled,
+                en_to_other_enabled=en_to_other_enabled,
+            )
+            chosen = (split, options, None)
+        tokens.append(chosen[0])
+        readings.append(chosen[1])
+        fixes.append(chosen[2])
     languages = [
-        _certain_language(match.group(0), layout, options, fix)
-        for match, options, fix in zip(matches, readings, fixes)
+        _certain_language(word, layout, options, fix)
+        for (_, word, _), options, fix in zip(tokens, readings, fixes)
     ]
 
     for index, options in enumerate(readings):
@@ -273,10 +367,10 @@ def _fix_words(
     pieces: list[str] = []
     applied: list[str] = []
     cursor = 0
-    for match, fix in zip(matches, fixes):
-        pieces.append(text[cursor : match.start()])
-        pieces.append(match.group(0) if fix is None else fix.replacement)
-        cursor = match.end()
+    for (start, end), (prefix, word, suffix), fix in zip(spans, tokens, fixes):
+        pieces.append(text[cursor:start])
+        pieces.append(prefix + (word if fix is None else fix.replacement) + suffix)
+        cursor = end
         if fix is not None:
             applied.append(fix.direction)
     pieces.append(text[cursor:])

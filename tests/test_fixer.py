@@ -173,6 +173,25 @@ class BurstTests(unittest.TestCase):
         self.assertEqual(fix_burst("to do go so").text, "to do go so")
         self.assertEqual(fix_burst("I need to cut this").text, "I need to cut this")
 
+    def test_comma_and_period_keys_are_hebrew_letters(self) -> None:
+        # On the Hebrew layout "," is ת and "." is ץ, at the end, start or middle.
+        self.assertEqual(
+            fix_burst("zu cshev krtu, to zv gucs").text, "זו בדיקה לראות אם זה עובד"
+        )
+        self.assertEqual(fix_burst("t,v").text, "אתה")
+        self.assertEqual(fix_burst(",usv").text, "תודה")
+        self.assertEqual(fix_burst("zv tr. akuo").text, "זה ארץ שלום")
+
+    def test_real_punctuation_after_a_fixed_word_stays_punctuation(self) -> None:
+        self.assertEqual(fix_burst("akuo, nv").text, "שלום, מה")
+        self.assertEqual(fix_burst("akuo.").text, "שלום.")
+        self.assertEqual(fix_burst("hello, world.").text, "hello, world.")
+        self.assertEqual(fix_burst("יקךךם, 'םרךג").text, "hello, world")
+
+    def test_russian_comma_and_period_keys_are_letters(self) -> None:
+        # "," is б and "." is ю on the Russian layout: ,fyr = банк.
+        self.assertEqual(fix_burst(",fyr", language="ru").text, "банк")
+
     def test_language_for_direction(self) -> None:
         self.assertEqual(language_for("he_to_en", language="he"), "en")
         self.assertEqual(language_for("en_to_he", language="he"), "he")
