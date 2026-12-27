@@ -40,7 +40,7 @@ def _status_button(icon):
     return item.button() if item is not None else None
 
 
-def _on_main_thread(work) -> None:
+def on_main_thread(work) -> None:
     if Foundation.NSThread.isMainThread():
         work()
         return
@@ -68,7 +68,7 @@ def set_menu_bar_image(icon, image: Image.Image, scale: int = MENU_BAR_SCALE) ->
         ns_image.setTemplate_(True)
         button.setImage_(ns_image)
 
-    _on_main_thread(apply)
+    on_main_thread(apply)
     return True
 
 
@@ -85,7 +85,7 @@ def pin_menu_bar_position(icon) -> bool:
     if defaults.objectForKey_(key) is None:
         defaults.setObject_forKey_(DEFAULT_PREFERRED_POSITION, key)
 
-    _on_main_thread(lambda: item.setAutosaveName_(AUTOSAVE_NAME))
+    on_main_thread(lambda: item.setAutosaveName_(AUTOSAVE_NAME))
     return True
 
 

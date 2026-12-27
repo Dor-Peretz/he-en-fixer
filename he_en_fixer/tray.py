@@ -14,7 +14,6 @@ from . import startup
 from .config import SETTINGS_PATH, Settings, load_settings, save_settings
 from .hook import KeyboardFixer
 from .icon import tray_icon
-from .layouts import get_layout, language_choices
 from .paths import is_frozen, project_root
 
 if sys.platform == "darwin":
@@ -41,23 +40,7 @@ class TrayApp:
             menu=self._make_menu(),
         )
 
-    def _direction_labels(self) -> tuple[str, str]:
-        name = get_layout(self.settings.language).display_name
-        return (f"{name} → English", f"English → {name}")
-
     def _make_menu(self) -> pystray.Menu:
-        other_to_en_label, en_to_other_label = self._direction_labels()
-        language_menu = pystray.Menu(
-            *[
-                pystray.MenuItem(
-                    label,
-                    self._set_language,
-                    checked=lambda _item, code=code: self.settings.language == code,
-                    radio=True,
-                )
-                for code, label in language_choices()
-            ]
-        )
         return pystray.Menu(
             pystray.MenuItem(
                 "Fixer is on",
@@ -75,14 +58,13 @@ class TrayApp:
                 checked=lambda _: self.settings.switch_layout,
             ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Keyboard language", language_menu),
             pystray.MenuItem(
-                other_to_en_label,
+                "Hebrew → English",
                 self._toggle_other_to_en,
                 checked=lambda _: self.settings.other_to_en,
             ),
             pystray.MenuItem(
-                en_to_other_label,
+                "English → Hebrew",
                 self._toggle_en_to_other,
                 checked=lambda _: self.settings.en_to_other,
             ),
@@ -99,9 +81,18 @@ class TrayApp:
             pystray.MenuItem("Quit", self._quit),
         )
 
-    def _refresh_menu(self) -> None:
+    def _refresh(self) -> None:
+        """Redraw the menu and icon. The settings watcher calls this off the main
+        thread, where macOS kills the app for touching the menu bar."""
+        if tray_macos is not None and tray_macos.available():
+            tray_macos.on_main_thread(self._refresh_now)
+        else:
+            self._refresh_now()
+
+    def _refresh_now(self) -> None:
         self.icon.menu = self._make_menu()
         self.icon.update_menu()
+        self._refresh_icon()
 
     def run(self) -> None:
         if self.settings.start_with_windows and not startup.is_enabled():
@@ -115,7 +106,7 @@ class TrayApp:
 
     def _on_ready(self, icon) -> None:
         icon.visible = True
-        self._refresh_icon()
+        self._refresh()
         if tray_macos is None:
             return
         tray_macos.pin_menu_bar_position(icon)
@@ -153,8 +144,7 @@ class TrayApp:
                 continue
             for field in fields(Settings):
                 setattr(self.settings, field.name, getattr(fresh, field.name))
-            self._refresh_menu()
-            self._refresh_icon()
+            self._refresh()
 
     @staticmethod
     def _settings_mtime() -> float:
@@ -165,8 +155,7 @@ class TrayApp:
 
     def _persist(self) -> None:
         save_settings(self.settings)
-        self._refresh_menu()
-        self._refresh_icon()
+        self._refresh()
 
     def _toggle_enabled(self, _icon=None, _item=None) -> None:
         self.settings.enabled = not self.settings.enabled
@@ -187,16 +176,6 @@ class TrayApp:
     def _toggle_en_to_other(self, _icon=None, _item=None) -> None:
         self.settings.en_to_other = not self.settings.en_to_other
         self._persist()
-
-    def _set_language(self, _icon, item) -> None:
-        selected = getattr(item, "text", None)
-        if not selected:
-            return
-        for lang_code, label in language_choices():
-            if label == selected:
-                self.settings.language = lang_code
-                self._persist()
-                return
 
     def _toggle_startup(self, _icon=None, _item=None) -> None:
         self.settings.start_with_windows = not self.settings.start_with_windows

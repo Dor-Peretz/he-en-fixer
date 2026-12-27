@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
@@ -17,11 +18,17 @@ from .layout_input import char_from_vk
 from .layouts import get_layout
 from .mapping import dominant_script
 
-# Typed alongside words, so they stay in the burst instead of ending it.
-TEXT_KEYS = {Key.space: " ", Key.tab: "\t"}
+# Typed alongside words, so it stays in the buffer instead of ending it.
+TEXT_KEYS = {Key.space: " "}
 
 # How often the idle watcher wakes up to see whether typing has stopped.
 IDLE_POLL_SECONDS = 0.1
+
+# Text typed before a pause this long is no longer context for new words.
+CONTEXT_SECONDS = 30.0
+
+# The OS can deliver our own keystrokes slightly after we finish sending them.
+OWN_KEYS_SECONDS = 1.0
 
 # macOS builds of pynput have no Key.pause, and vk 0x13 is the "2" key there.
 PAUSE_KEY = getattr(Key, "pause", None)
@@ -43,6 +50,8 @@ CLEAR_KEYS = {
     Key.page_down,
     Key.esc,
     Key.delete,
+    # Tab moves to another field, where backspacing would erase the wrong text.
+    Key.tab,
 }
 
 
@@ -50,8 +59,16 @@ class KeyboardFixer:
     def __init__(self, settings: Settings, on_fix: Callable[[str, str], None] | None = None) -> None:
         self.settings = settings
         self.on_fix = on_fix
+        # Everything typed since the cursor last moved. It outlives a fix, so a
+        # later word can still correct the unclear words before it.
         self.buffer: list[str] = []
+        self._pending = False  # typed since the last idle check
+        self._burst_start = 0  # where the typing since the last pause begins
+        self._locked = 0  # leading characters auto-fix must not touch
+        self._last_fixed: tuple[int, str] | None = None  # (position, original text)
         self.injecting = False
+        self._injected_at = float("-inf")
+        self._typed_while_injecting = False
         self._listener: keyboard.Listener | None = None
         self._mouse_listener: mouse.Listener | None = None
         self._idle_thread: threading.Thread | None = None
@@ -86,18 +103,30 @@ class KeyboardFixer:
             self._mouse_listener = None
         self._idle_thread = None
 
+    def _forget(self) -> None:
+        """Drop the typed text. The caller holds the lock."""
+        self.buffer.clear()
+        self._pending = False
+        self._burst_start = 0
+        self._locked = 0
+        self._last_fixed = None
+
     def _on_click(self, _x, _y, _button, _pressed) -> None:
         with self._lock:
-            self.buffer.clear()
+            self._forget()
 
-    def _on_press(self, key) -> None:
+    def _on_press(self, key, injected: bool = False) -> None:
         try:
-            self._on_press_inner(key)
+            self._on_press_inner(key, injected)
         except Exception:
             return
 
-    def _on_press_inner(self, key) -> None:
-        if self.injecting:
+    def _is_own_key(self, injected: bool) -> bool:
+        recent = time.monotonic() - self._injected_at < OWN_KEYS_SECONDS
+        return injected and (self.injecting or recent)
+
+    def _on_press_inner(self, key, injected: bool = False) -> None:
+        if self._is_own_key(injected):
             return
 
         if key in (Key.ctrl, Key.ctrl_l, Key.ctrl_r):
@@ -113,7 +142,15 @@ class KeyboardFixer:
             self._win_down = True
             return
 
+        if self.injecting:
+            # A real key landed inside our own typing, so the buffer is now wrong.
+            self._typed_while_injecting = True
+            return
+
         if not self.settings.enabled:
+            # Keys are not tracked while off, so the buffer would no longer match.
+            with self._lock:
+                self._forget()
             return
 
         if self._is_convert_hotkey(key):
@@ -122,33 +159,38 @@ class KeyboardFixer:
             threading.Thread(target=self._manual_convert, daemon=True).start()
             return
 
-        if self._ctrl_down or self._alt_down or self._win_down:
-            with self._lock:
-                self.buffer.clear()
-            return
+        with self._lock:
+            now = time.monotonic()
+            if self._ctrl_down or self._alt_down or self._win_down:
+                self._forget()
+                return
 
-        if key == Key.backspace:
-            with self._lock:
+            if key == Key.backspace:
                 if self.buffer:
                     self.buffer.pop()
-                self._last_key = time.monotonic()
-            return
+                size = len(self.buffer)
+                self._locked = min(self._locked, size)
+                self._burst_start = min(self._burst_start, size)
+                self._last_key = now
+                return
 
-        # Enter usually submits the text, so there is nothing left to rewrite.
-        if key == Key.enter or key in CLEAR_KEYS:
-            with self._lock:
-                self.buffer.clear()
-            return
+            # Enter usually submits the text, so there is nothing left to rewrite.
+            if key == Key.enter or key in CLEAR_KEYS:
+                self._forget()
+                return
 
-        char = TEXT_KEYS.get(key) or self._key_char(key)
-        if char is None:
-            with self._lock:
-                self.buffer.clear()
-            return
+            char = TEXT_KEYS.get(key) or self._key_char(key)
+            if char is None:
+                self._forget()
+                return
 
-        with self._lock:
+            if now - self._last_key > CONTEXT_SECONDS:
+                self._forget()
+            if not self._pending:
+                self._burst_start = len(self.buffer)
+                self._pending = True
             self.buffer.append(char)
-            self._last_key = time.monotonic()
+            self._last_key = now
 
     def _on_release(self, key) -> None:
         try:
@@ -200,34 +242,59 @@ class KeyboardFixer:
         if self.injecting or not self.settings.enabled or not self.settings.auto_fix:
             return
         with self._lock:
-            if not self.buffer:
+            if not self.buffer or not self._pending:
                 return
             if time.monotonic() - self._last_key < self.settings.idle_fix_delay:
                 return
+            self._pending = False
             typed = "".join(self.buffer)
-            self.buffer.clear()
+            self._respect_retyped_text(typed)
+            locked = self._locked
+            result = fix_burst(
+                typed[locked:],
+                language=self.settings.language,
+                other_to_en_enabled=self.settings.other_to_en,
+                en_to_other_enabled=self.settings.en_to_other,
+            )
+            fixed = typed[:locked] + result.text
+            if fixed == typed or result.direction is None:
+                return
+            start = len(os.path.commonprefix([typed, fixed]))
+            self._last_fixed = (start, typed[start:].rstrip())
+            self._burst_start = min(self._burst_start, start)
+            self.injecting = True
 
-        result = fix_burst(
-            typed,
-            language=self.settings.language,
-            other_to_en_enabled=self.settings.other_to_en,
-            en_to_other_enabled=self.settings.en_to_other,
-        )
-        if result.text == typed or result.direction is None:
-            return
-
-        self.injecting = True
-        try:
-            injector.replace_last(len(typed), result.text)
-        finally:
-            time.sleep(0.02)
-            self.injecting = False
-
+        self._replace_typed(typed, fixed, start)
         self._switch_language(
             layout_switch.language_for(result.direction, language=self.settings.language)
         )
         if self.on_fix:
             self.on_fix(result.text, "")
+
+    def _respect_retyped_text(self, typed: str) -> None:
+        """Leave text alone when the user erased a fix and typed the original again."""
+        if self._last_fixed is None:
+            return
+        start, original = self._last_fixed
+        if typed.startswith(original, start):
+            self._locked = max(self._locked, start + len(original))
+
+    def _replace_typed(self, typed: str, fixed: str, start: int) -> None:
+        """Rewrite everything after start. The caller has already set injecting."""
+        done = False
+        try:
+            injector.replace_last(len(typed) - start, fixed[start:])
+            done = True
+        finally:
+            time.sleep(0.02)
+            with self._lock:
+                self.buffer[:] = fixed
+                if self._typed_while_injecting or not done:
+                    self._forget()
+                self._typed_while_injecting = False
+                self._last_key = time.monotonic()
+                self._injected_at = time.monotonic()
+                self.injecting = False
 
     def _switch_language(self, lang: str | None) -> None:
         if lang is None or not self.settings.switch_layout:
@@ -240,21 +307,20 @@ class KeyboardFixer:
     def _manual_convert(self) -> None:
         time.sleep(0.02)
         with self._lock:
-            word = "".join(self.buffer)
-            self.buffer.clear()
+            start = self._burst_start
+            typed = "".join(self.buffer)
+            word = typed[start:]
+            if word:
+                converted = toggle_layout(word, language=self.settings.language)
+                if converted == word:
+                    return
+                fixed = typed[:start] + converted
+                # Forced on purpose, so auto-fix must not turn it back.
+                self._locked = len(fixed)
+                self._pending = False
+                self.injecting = True
         if word:
-            converted = toggle_layout(word, language=self.settings.language)
-            if converted == word:
-                return
-            self.injecting = True
-            try:
-                injector.replace_last(len(word), converted)
-                with self._lock:
-                    self.buffer.extend(converted)
-                    self._last_key = time.monotonic()
-            finally:
-                time.sleep(0.02)
-                self.injecting = False
+            self._replace_typed(typed, fixed, start)
             layout = get_layout(self.settings.language)
             script = dominant_script(word, language=self.settings.language)
             if script == layout.code:
@@ -292,6 +358,8 @@ class KeyboardFixer:
                 injector.set_clipboard_text(old)
         finally:
             time.sleep(0.02)
+            self._injected_at = time.monotonic()
+            self._typed_while_injecting = False
             self.injecting = False
 
     @staticmethod

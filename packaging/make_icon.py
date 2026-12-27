@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "he_en_fixer" / "assets"
@@ -13,15 +13,12 @@ SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
 def _knockout_white(image: Image.Image) -> Image.Image:
+    """Clear the white around the artwork, but keep white inside it (the letter A)."""
     image = image.convert("RGBA")
-    pixels = image.load()
-    width, height = image.size
-    assert pixels is not None
-    for y in range(height):
-        for x in range(width):
-            red, green, blue, alpha = pixels[x, y]
-            if red > 248 and green > 248 and blue > 248:
-                pixels[x, y] = (red, green, blue, 0)
+    right, bottom = image.width - 1, image.height - 1
+    for corner in ((0, 0), (right, 0), (0, bottom), (right, bottom)):
+        if image.getpixel(corner)[3]:
+            ImageDraw.floodfill(image, corner, (255, 255, 255, 0), thresh=24)
     return image
 
 

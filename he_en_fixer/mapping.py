@@ -10,7 +10,6 @@ from .layouts import (
     KeyboardLayout,
     LAYOUTS,
     get_layout,
-    language_choices,
 )
 
 # Physical US QWERTY key -> character on Israeli Hebrew layout (legacy names).
@@ -58,7 +57,6 @@ __all__ = [
     "en_to_other",
     "get_layout",
     "he_to_en",
-    "language_choices",
     "other_to_en",
     "script_counts",
 ]

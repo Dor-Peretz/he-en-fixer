@@ -47,7 +47,7 @@ def run_installer() -> int:
     ttk.Label(titles, text=APP_NAME, font=("Segoe UI", 18, "bold")).pack(anchor="w")
     ttk.Label(
         titles,
-        text="English keyboard fixer (Hebrew, Arabic, or Russian)",
+        text="Hebrew and English keyboard fixer",
         font=("Segoe UI", 10),
     ).pack(anchor="w")
 

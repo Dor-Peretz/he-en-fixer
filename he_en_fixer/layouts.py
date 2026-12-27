@@ -45,83 +45,6 @@ _EN_TO_HE: dict[str, str] = {
     "`": ";",
 }
 
-# Arabic 101 — common PC layout (Microsoft Arabic 101).
-_EN_TO_AR: dict[str, str] = {
-    "q": "ض",
-    "w": "ص",
-    "e": "ث",
-    "r": "ق",
-    "t": "ف",
-    "y": "غ",
-    "u": "ع",
-    "i": "ه",
-    "o": "خ",
-    "p": "ح",
-    "[": "ج",
-    "]": "د",
-    "a": "ش",
-    "s": "س",
-    "d": "ي",
-    "f": "ب",
-    "g": "ل",
-    "h": "ا",
-    "j": "ت",
-    "k": "ن",
-    "l": "م",
-    ";": "ك",
-    "'": "ط",
-    "z": "ئ",
-    "x": "ء",
-    "c": "ؤ",
-    "v": "ر",
-    "b": "لا",
-    "n": "ى",
-    "m": "ة",
-    ",": "و",
-    ".": "ز",
-    "/": "ظ",
-    "`": "ذ",
-}
-
-# Russian ЙЦУКЕН — standard Russian typewriter layout.
-_EN_TO_RU: dict[str, str] = {
-    "q": "й",
-    "w": "ц",
-    "e": "у",
-    "r": "к",
-    "t": "е",
-    "y": "н",
-    "u": "г",
-    "i": "ш",
-    "o": "щ",
-    "p": "з",
-    "[": "х",
-    "]": "ъ",
-    "a": "ф",
-    "s": "ы",
-    "d": "в",
-    "f": "а",
-    "g": "п",
-    "h": "р",
-    "j": "о",
-    "k": "л",
-    "l": "д",
-    ";": "ж",
-    "'": "э",
-    "z": "я",
-    "x": "ч",
-    "c": "с",
-    "v": "м",
-    "b": "и",
-    "n": "т",
-    "m": "ь",
-    ",": "б",
-    ".": "ю",
-    "/": ".",
-    "`": "ё",
-}
-
-
 def _invert(table: dict[str, str]) -> dict[str, str]:
     inverted: dict[str, str] = {}
     for en, other in table.items():
@@ -214,13 +137,6 @@ _HE_TO_EN_EXTRA = {
     GERSHAYIM: "W",
 }
 
-_ARABIC_LETTERS = frozenset(
-    "ابتثجحخدذرزسشصضطظعغفقكلمنهوىيءئؤةلا"
-)
-
-_RUSSIAN_LETTERS = frozenset("абвгдеёжзийклмнопрстуфхцчшщъыьэюя")
-
-
 LAYOUTS: dict[str, KeyboardLayout] = {
     "he": KeyboardLayout(
         code="he",
@@ -230,22 +146,6 @@ LAYOUTS: dict[str, KeyboardLayout] = {
         other_to_en_extra=_HE_TO_EN_EXTRA,
         letter_chars=_HEBREW_LETTERS,
         word_pattern=r"\u0590-\u05FF",
-    ),
-    "ar": KeyboardLayout(
-        code="ar",
-        display_name="Arabic",
-        wordfreq_lang="ar",
-        en_to_other=_EN_TO_AR,
-        letter_chars=_ARABIC_LETTERS,
-        word_pattern=r"\u0600-\u06FF",
-    ),
-    "ru": KeyboardLayout(
-        code="ru",
-        display_name="Russian",
-        wordfreq_lang="ru",
-        en_to_other=_EN_TO_RU,
-        letter_chars=_RUSSIAN_LETTERS,
-        word_pattern=r"\u0400-\u04FF",
     ),
 }
 
@@ -258,7 +158,3 @@ def get_layout(code: str | None = None) -> KeyboardLayout:
     if layout is None:
         return LAYOUTS[DEFAULT_LANGUAGE]
     return layout
-
-
-def language_choices() -> list[tuple[str, str]]:
-    return [(code, layout.display_name) for code, layout in LAYOUTS.items()]

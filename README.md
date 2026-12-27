@@ -1,37 +1,88 @@
-<p align="center">
-  <img src="he_en_fixer/assets/icon.png" width="168" alt="HE↔EN Fixer icon">
-</p>
+<div align="center">
 
-<h1 align="center">HE↔EN Fixer</h1>
+<img src="he_en_fixer/assets/icon.png" width="128" height="128" alt="HE↔EN Fixer logo: the letters A and א joined by two arrows">
 
-<p align="center">A local tray app for Windows and Mac that fixes the classic mistake: you meant <strong>English</strong>, but the keyboard was still on <strong>Hebrew</strong>, <strong>Arabic</strong>, or <strong>Russian</strong> — or the other way around.</p>
+# HE↔EN Fixer
 
-Example: Hebrew layout is on, you type `hello`, the screen shows `יקךךם`. A moment after you stop typing, the app rewrites it to `hello` and switches your keyboard to English, so you can keep going.
+### Typed in the wrong language? It fixes the whole sentence.
 
-Real words are left alone. `שלום` and `אם` stay Hebrew. `hello` and `to` stay English.
+**Hebrew typed on an English keyboard, or English typed on a Hebrew one, corrected in place.**<br>
+A small tray app for Windows and Mac.
+
+<br>
+
+![100% local](https://img.shields.io/badge/100%25-local-E9B23C?style=flat-square)
+![Languages: Hebrew and English](https://img.shields.io/badge/languages-Hebrew%20%2B%20English-2A2F7F?style=flat-square)
+![Platforms: Windows and macOS](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-2446A8?style=flat-square)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-2446A8?style=flat-square&logo=python&logoColor=white)
+![License: MIT](https://img.shields.io/badge/license-MIT-2A2F7F?style=flat-square)
+
+[Install](#install-one-click) · [How to use it](#how-to-use-it) · [What it fixes](#what-it-fixes-and-what-it-leaves-alone) · [Settings](#settings) · [Safety](#safety)
+
+<br>
+
+<img src="docs/demo.gif" alt="Demo: text typed on the Hebrew layout by mistake is rewritten as hello team, and the keyboard switches to English">
+
+<sub>An illustrated demo with an invented document.</sub>
+
+</div>
+
+You meant **English**, but the keyboard was still on **Hebrew**, or the other way around.
+
+Example: the Hebrew layout is on, you type `hello`, and the screen shows `יקךךם`. A moment after you stop typing, the app rewrites it to `hello` and switches your keyboard to English, so you can keep going.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### ✍️ Fixes the whole string
+
+It looks at everything you typed, not one word at a time. Names and tech words follow the rest of the sentence.
+
+</td>
+<td width="33%" valign="top">
+
+### 🎯 Leaves real text alone
+
+`שלום` and `אם` stay Hebrew. `hello` and `to` stay English. So do links, file names and mixed words like `הPR`.
+
+</td>
+<td width="33%" valign="top">
+
+### 🔒 Stays on your computer
 
 The app runs only on your computer. It does not send your typing to the internet.
 
-<p align="center">
-  <img src="docs/demo.gif" alt="Demo: typed on the Hebrew layout as יקךךם, then auto-fixed to hello">
-</p>
+</td>
+</tr>
+</table>
 
 ---
+
+<details>
+<summary><b>Contents</b></summary>
+
+- [Install (one click)](#install-one-click)
+- [How to use it](#how-to-use-it)
+- [What it fixes, and what it leaves alone](#what-it-fixes-and-what-it-leaves-alone)
+- [Settings](#settings)
+- [Uninstall](#uninstall)
+- [Safety](#safety)
+- [Share it with other people](#share-it-with-other-people)
+- [Run from source (developers)](#run-from-source-developers)
+- [License](#license)
+
+</details>
 
 ## Install (one click)
 
 No administrator password. Installs only for the current user. The same window can uninstall it.
 
-### Windows
+> [!TIP]
+> Already have this folder on your computer? Double-click `Install.bat` (Windows) or `Install.command` (Mac). That copies the app into your user folder and can add a desktop shortcut.
 
-1. Open `HE-EN-Fixer-Windows.zip`
-2. Double-click **Install.bat**
-3. Click **Install**
-4. Click **Open app**
-
-Windows may show a SmartScreen prompt because this is not from the Microsoft Store. If you trust this copy: **More info → Run anyway**.
-
-### Mac
+<details open>
+<summary><b>🍎 Mac</b></summary>
 
 1. Open `HE-EN-Fixer-macOS.zip`
 2. Double-click **Install.command**
@@ -41,29 +92,56 @@ Windows may show a SmartScreen prompt because this is not from the Microsoft Sto
 
 If macOS says the app is from an unidentified developer: right-click → **Open**.
 
-### From this project folder
+If macOS also asks for **Input Monitoring**, allow it. That is what lets the app see what was typed.
 
-If you already have this folder on the computer:
+</details>
 
-- Windows: double-click `Install.bat`
-- Mac: double-click `Install.command`
+<details>
+<summary><b>🪟 Windows</b></summary>
 
-That copies the app into your user folder and can add a desktop shortcut.
+1. Open `HE-EN-Fixer-Windows.zip`
+2. Double-click **Install.bat**
+3. Click **Install**
+4. Click **Open app**
+
+Windows may show a SmartScreen prompt because this is not from the Microsoft Store. If you trust this copy: **More info → Run anyway**.
+
+</details>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/assets/screenshot-install.png" alt="Install window with Install, Uninstall and Open app buttons and shortcut options" width="100%">
+
+<sub>The install window. Uninstall is in the same place.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/assets/screenshot-settings.png" alt="Settings window with the on switch, the wait slider, the keyboard switch and the allowed corrections" width="100%">
+
+<sub>The Settings window, with the default values.</sub>
+
+</td>
+</tr>
+</table>
 
 ---
 
 ## How to use it
 
-After install, the tray icon above appears in the system tray. Leave it running while you type.
+After install, the app's icon appears in the system tray. Leave it running while you type.
 
-On a Mac the icon sits in the menu bar as **Aא**: solid while the fixer is on, crossed out while it is off. If the icon is missing, the app is not running.
+On a Mac the icon sits in the menu bar as **Aא**: solid while the fixer is on, crossed out while it is off. If the icon is missing, the app is not running, or the menu bar is too full to show it.
 
 **Auto-fix waits until you stop typing.** Nothing changes while your fingers are moving. About a second after your last keystroke, everything you just typed is corrected at once, and your keyboard switches to the language you meant to be typing in.
 
-Two things to know:
+Three things to know:
 
-- Press **Enter before pausing and nothing is fixed** — in chat apps Enter has already sent the message, so there is no text left to correct. Pause for a moment first, or use the force-convert shortcut below.
+- Press **Enter before pausing and nothing is fixed**. In chat apps Enter has already sent the message, so there is no text left to correct. Pause for a moment first, or use the force-convert shortcut below.
 - The language switch only happens when something was actually corrected.
+- **Don't want a fix?** Delete it and type the original again. The app leaves it alone the second time.
 
 **Force convert** if auto-fix misses a name or a rare word, or if you don't want to wait:
 
@@ -79,12 +157,28 @@ Right-click the tray icon to:
 - Turn the fixer on or off
 - Turn auto-fix on or off
 - Turn the keyboard-language switch on or off
-- Choose your keyboard language (Hebrew by default, or Arabic / Russian) and allow only that language → English, only English → that language, or both
+- Allow only Hebrew → English, only English → Hebrew, or both
 - Start when you log in
 - Open **Settings…** or the install / uninstall window
 - Quit
 
 Turn it off from the tray before passwords, games, or mixed-language typing you want left as-is.
+
+---
+
+## What it fixes, and what it leaves alone
+
+| You typed | You get | Why |
+|---|---|---|
+| `בשמ טםו ביקבל איק לונקבאך ךםעד` | `can you check the kubectl logs` | `kubectl` is not in the dictionary, but the sentence is clearly English |
+| `cut brtv to zv gucs` | `בוא נראה אם זה עובד` | `cut` and `to` are real English words, but the sentence is clearly Hebrew |
+| `we need to fix zv` | `we need to fix זה` | Only the wrong part changes |
+| `אני עובד עם sdk` | No change | You switched the keyboard to type `sdk`, so it was on purpose |
+
+Links, email addresses, file names, code names like `useState`, and words in ALL CAPS are never auto-fixed.
+
+> [!CAUTION]
+> Some short words cannot be told apart without context. `nv` typed on its own becomes `מה`, and a word that is real in both languages can land on the wrong side when you change language mid-sentence.
 
 ---
 
@@ -98,21 +192,17 @@ Tray icon → **Settings…** opens a small window for everything you can tune:
 | Fix what I typed when I stop typing | Turns auto-fix off without stopping the app |
 | How long to wait | Pause length before a fix runs, from 0.3 to 3 seconds (default 1.2). **Calibrate from my typing…** times the gaps between your letters and words and sets this for you. |
 | Switch my keyboard… | Change the input language after a correction |
-| Keyboard language | Hebrew (default), Arabic 101, or Russian ЙЦУКЕН — each paired with English |
-| Allowed corrections | Your language → English, English → your language, or both |
+| Allowed corrections | Hebrew → English, English → Hebrew, or both |
 | Start when I log in | Launch the app at login |
 
-Saving applies immediately — the running app picks the change up, so there is no need to restart it.
-
-Arabic uses the common **Arabic 101** PC layout; Russian uses standard **ЙЦУКЕН**. Phonetic or national variants may not match key-for-key.
+Saving applies immediately. The running app picks the change up, so there is no need to restart it.
 
 Settings are stored as plain JSON, if you prefer editing by hand:
 
-- `language`: `he` (default), `ar`, or `ru`
-- `other_to_en` / `en_to_other`: direction toggles (older installs may still have `he_to_en` / `en_to_he`)
-
 - Windows: `%APPDATA%\he-en-fixer\settings.json`
 - Mac: `~/Library/Application Support/he-en-fixer/settings.json`
+
+The direction toggles are `other_to_en` (Hebrew → English) and `en_to_other` (English → Hebrew). Older installs may still have `he_to_en` / `en_to_he`.
 
 ---
 
@@ -126,12 +216,14 @@ Or: tray icon → **Install / Uninstall…** → **Uninstall**.
 
 ## Safety
 
+> [!IMPORTANT]
+> The app does not send keystrokes over the network.
+
 - Installs only under your user folder
   - Windows: `%LOCALAPPDATA%\HE-EN Fixer`
   - Mac: `~/Library/Application Support/he-en-fixer`
 - Does not need administrator rights
-- Does not send keystrokes over the network
-- Source is MIT licensed — you can read what it does
+- Source is MIT licensed, so you can read what it does
 
 ---
 
@@ -141,13 +233,13 @@ Send the zip, not the whole source tree.
 
 **Windows zip** (build on a Windows PC):
 
-```bat
+```powershell
 packaging\build_windows.ps1
 ```
 
 The file to send is `release\HE-EN-Fixer-Windows.zip`.
 
-**Mac zip** must be built on a Mac, or with the **Build installers** GitHub Action in this repo. Then send `release\HE-EN-Fixer-macOS.zip`.
+**Mac zip** must be built on a Mac, or with the **Build installers** GitHub Action in this repo. Then send `release/HE-EN-Fixer-macOS.zip`.
 
 ---
 
@@ -155,17 +247,10 @@ The file to send is `release\HE-EN-Fixer-Windows.zip`.
 
 Python 3.10+ is required.
 
-```bat
-run.bat
-```
+<details open>
+<summary><b>🍎 Mac</b></summary>
 
-Or with a console window:
-
-```bat
-run-debug.bat
-```
-
-On a Mac:
+Run the app:
 
 ```bash
 .venv/bin/python main.py
@@ -175,24 +260,75 @@ Open a window on its own, without the tray running:
 
 ```bash
 .venv/bin/python main.py --settings
+```
+
+```bash
 .venv/bin/python main.py --setup
 ```
 
 Preview a conversion without installing the keyboard hook:
 
-```bat
+```bash
+.venv/bin/python -m he_en_fixer יקךךם
+```
+
+```bash
+.venv/bin/python -m he_en_fixer --force hello
+```
+
+Tests:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+</details>
+
+<details>
+<summary><b>🪟 Windows</b></summary>
+
+Run the app:
+
+```powershell
+.\run.bat
+```
+
+Or with a console window:
+
+```powershell
+.\run-debug.bat
+```
+
+Preview a conversion without installing the keyboard hook:
+
+```powershell
 .venv\Scripts\python.exe -m he_en_fixer יקךךם
+```
+
+```powershell
 .venv\Scripts\python.exe -m he_en_fixer --force hello
 ```
 
 Tests:
 
-```bat
+```powershell
 .venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
+
+</details>
 
 ---
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+
+<img src="he_en_fixer/assets/icon.png" width="36" alt="HE↔EN Fixer logo">
+
+<sub>HE↔EN Fixer · Hebrew and English, fixed as you type.</sub>
+
+</div>

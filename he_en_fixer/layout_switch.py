@@ -10,15 +10,11 @@ from .layouts import get_layout
 _MAC_SOURCES = {
     "en": ("com.apple.keylayout.ABC", "com.apple.keylayout.US"),
     "he": ("com.apple.keylayout.Hebrew",),
-    "ar": ("com.apple.keylayout.Arabic",),
-    "ru": ("com.apple.keylayout.Russian",),
 }
 
 _WIN_LAYOUTS = {
     "en": "00000409",
     "he": "0000040D",
-    "ar": "00000401",
-    "ru": "00000419",
 }
 
 
